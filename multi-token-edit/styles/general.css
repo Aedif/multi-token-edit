@@ -1009,15 +1009,21 @@ string-tags-multi > input {
 .mass-edit-groups .section-header {
   display: flex;
   gap: 4px;
-  padding: 4px 8px;
   cursor: var(--cursor-pointer);
   font-weight: bold;
-  border: 1px solid;
   margin-left: 5px;
+  text-align: center;
+  text-align: center;
+  padding: 5px 0px;
 }
 
 .mass-edit-groups .section-header .label {
   flex: 1;
+  font-size: medium;
+}
+
+.mass-edit-groups .groups-section hr {
+  margin: 3px;
 }
 
 .mass-edit-groups .groups-section.collapsed:not(.searching) > .section-header .fa-chevron-down {
@@ -1026,7 +1032,17 @@ string-tags-multi > input {
 
 .mass-edit-groups .placeable-group {
   display: list-item;
-  border-left: 1px solid;
+  border-left: 3px solid;
+  border-radius: 5px;
+}
+
+.mass-edit-groups .placeable-group > .placeable-directory {
+  padding: 3px 0 3px 1px;
+  border-bottom: 1px solid;
+}
+
+.mass-edit-groups .placeable-group > .placeable-directory > .placeable-entry {
+  margin-left: 2px;
 }
 
 .mass-edit-groups .placeable-group.collapsed:not(.searching) > .placeable-directory {
@@ -1035,9 +1051,25 @@ string-tags-multi > input {
 
 .mass-edit-groups .group-header {
   border-bottom: 1px solid;
+  border-bottom-right-radius: 5px;
+  border-top: 1px solid;
+  border-top-right-radius: 5px;
   padding-bottom: 2px;
+  padding-top: 4px;
+}
+
+.mass-edit-groups .group-header .label {
+  font-size: medium;
+  font-weight: 600;
 }
 
 .mass-edit-groups .placeable-group.collapsed:not(.searching) > .group-header .fa-chevron-down {
   transform: rotate(-90deg);
 }
+
+.mass-edit-groups .droptarget {
+  outline: 1px dashed var(--color-warm-2);
+  outline-offset: -1px;
+}
+
+

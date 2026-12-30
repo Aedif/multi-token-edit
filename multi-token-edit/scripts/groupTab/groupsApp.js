@@ -7,6 +7,7 @@ export const TAB = 'meGroups';
 const COLLECTIONS = ['tokens', 'tiles', 'drawings', 'walls', 'lights', 'sounds', 'notes', 'regions'];
 const GROUPS_PATH = `flags.${MODULE_ID}.groups`;
 const MEMBER_PATH = `flags.${MODULE_ID}.groupId`;
+const GROUP_DRAG_TYPE = `${MODULE_ID}.group`;
 
 const { HandlebarsApplicationMixin, DialogV2 } = foundry.applications.api;
 const { AbstractSidebarTab } = foundry.applications.sidebar;
@@ -47,6 +48,18 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
             this.render(); // collapsed groups only have rows while searching
         },
     });
+    #dragDrop = new DragDrop.implementation({
+        dragSelector: '.placeable-entry, .group-header',
+        dropSelector: '.directory-wrapper',
+        permissions: { drop: () => game.user.isGM },
+        callbacks: {
+            dragstart: this.#onDragStart.bind(this),
+            dragover: this.#onDragOver.bind(this),
+            dragleave: this.#onDragLeave.bind(this),
+            dragend: this.#clearDropTarget.bind(this),
+            drop: this.#onDrop.bind(this),
+        },
+    });
 
     get groups() {
         return canvas.scene?.getFlag(MODULE_ID, 'groups') ?? {};
@@ -78,8 +91,8 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
         const context = await super._prepareContext(options);
         const docs = this.#getDocuments();
         this.#nodes.clear();
-        context.sections = SECTIONS.map(({ id, label, build }) =>
-            this.#prepareNode({ id, name: label, children: build(docs) }),
+        context.sections = SECTIONS.map(({ id, label, collapsed, build }) =>
+            this.#prepareNode({ id, name: label, collapsed, children: build(docs) }),
         );
         return context;
     }
@@ -97,7 +110,9 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
             count: docs.length + children.reduce((n, c) => n + c.count, 0),
             children: showContents ? children : [],
             entries: showContents
-                ? docs.map((d) => this.#prepareEntry(d)).sort((a, b) => a.name.localeCompare(b.name, game.i18n.lang))
+                ? docs
+                      .map((d) => this.#prepareEntry(d))
+                      .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name, game.i18n.lang))
                 : [],
         };
     }
@@ -135,6 +150,19 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
         this.element
             ?.querySelectorAll(`[data-uuid="${object.document.uuid}"]`)
             .forEach((li) => li.classList.toggle('hovered', hover));
+    }
+
+    #onHoverInEntry(event) {
+        if (!event.target.matches('[data-entry-id]') || !canvas.ready) return;
+        fromUuidSync(event.target.dataset.uuid)?.object?._onHoverIn(event, {
+            hoverOutOthers: true,
+            updateLegend: false,
+        });
+    }
+
+    #onHoverOutEntry(event) {
+        if (!event.target.matches('[data-entry-id]') || !canvas.ready) return;
+        fromUuidSync(event.target.dataset.uuid)?.object?._onHoverOut(event, { updateLegend: false });
     }
 
     #applySearch() {
@@ -188,8 +216,20 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
         const groupEl = target.closest('[data-group-id]');
         if (groupEl.classList.contains('collapsed')) return GroupsTab.#onToggleGroup.call(this, event, target);
 
-        const docs = this.#getMembers(groupEl.dataset.groupId).filter((d) => d.rendered);
-        if (!docs.length || docs.some((d) => d.documentName !== docs[0].documentName)) return;
+        let docs = this.#getMembers(groupEl.dataset.groupId).filter(
+            (d) => d.rendered && d.canUserModify(game.user, 'update'),
+        );
+        if (!docs.length) return;
+
+        // Cycle through and select different document types
+        if (docs.some((d) => d.documentName !== docs[0].documentName)) {
+            const byType = Map.groupBy(docs, (d) => d.documentName);
+            const types = SUPPORTED_PLACEABLES.filter((t) => byType.has(t));
+            let index = types.findIndex((t) => byType.get(t).some((d) => d.object.controlled));
+            const partial = index !== -1 && byType.get(types[index]).some((d) => !d.object.controlled);
+            if (!partial) index = (index + 1) % types.length;
+            docs = byType.get(types[index]);
+        }
 
         const layer = docs[0].layer;
         layer.activate({ tool: 'select' });
@@ -202,6 +242,12 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
     static #onSelectEntry(event, target) {
         const doc = fromUuidSync(target.dataset.uuid);
         if (!doc?.rendered) return;
+
+        if (event.detail > 1) {
+            canvas.pan({ x: doc.object.center.x, y: doc.object.center.y });
+            return;
+        }
+
         if (doc.object.controlled) doc.object.release();
         else {
             doc.layer.activate({ tool: 'select' });
@@ -337,7 +383,12 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
     async _onRender(context, options) {
         await super._onRender(context, options);
         if (!this.options.embedded) this.#registerSceneApp();
+        this.#dragDrop.bind(this.element);
         this.#applySearch();
+        for (const li of this.element.querySelectorAll('[data-entry-id]')) {
+            li.addEventListener('pointerenter', this.#onHoverInEntry.bind(this), { passive: true });
+            li.addEventListener('pointerleave', this.#onHoverOutEntry.bind(this), { passive: true });
+        }
     }
 
     #registerSceneApp() {
@@ -359,5 +410,77 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
             frame.classList.add('placeable-tab');
         }
         return frame;
+    }
+
+    // === Drag/Drop ===
+
+    #onDragStart(event) {
+        const el = event.currentTarget;
+        const data = el.matches('.group-header')
+            ? { type: GROUP_DRAG_TYPE, groupId: el.closest('[data-group-id]').dataset.groupId }
+            : fromUuidSync(el.dataset.uuid)?.toDragData();
+        if (data) event.dataTransfer.setData('text/plain', JSON.stringify(data));
+    }
+
+    #getDropTarget(event) {
+        const el = event.target.closest('[data-group-id]');
+        if (!el || this.#nodes.get(el.dataset.groupId)?.editable) return el;
+        return el.closest('.groups-section');
+    }
+
+    #onDragOver(event) {
+        const target = this.#getDropTarget(event);
+        if (target?.classList.contains('droptarget')) return;
+        this.#clearDropTarget();
+        target?.classList.add('droptarget');
+    }
+
+    #onDragLeave(event) {
+        if (!event.currentTarget.contains(event.relatedTarget)) this.#clearDropTarget();
+    }
+
+    #clearDropTarget() {
+        this.element.querySelectorAll('.droptarget').forEach((el) => el.classList.remove('droptarget'));
+    }
+
+    async #onDrop(event) {
+        const targetId = this.#getDropTarget(event)?.dataset.groupId;
+        this.#clearDropTarget();
+        if (!targetId) return;
+
+        const data = TextEditor.implementation.getDragEventData(event);
+        if (data.type === GROUP_DRAG_TYPE) {
+            if (this.#nodes.get(data.groupId)?.editable) return this.#moveGroup(data.groupId, targetId);
+            return this.#moveDocuments(this.#getMembers(data.groupId), targetId); // e.g. all ungrouped tiles
+        }
+
+        if (!SUPPORTED_PLACEABLES.includes(data.type)) return;
+        const doc = fromUuidSync(data.uuid);
+        if (doc?.parent !== canvas.scene) return;
+        // Move the whole selection if this entry is part of it
+        const docs = doc.object?.controlled ? doc.layer.controlled.map((o) => o.document) : [doc];
+        return this.#moveDocuments(docs, targetId);
+    }
+
+    #moveDocuments(docs, targetId) {
+        const getGroup = (d) => d.getFlag(MODULE_ID, 'groupId');
+        if (targetId === 'ungrouped') {
+            return this.#updateDocuments(docs.filter(getGroup), { [MEMBER_PATH]: _del });
+        }
+        if (!this.#nodes.get(targetId)?.editable) return;
+        return this.#updateDocuments(
+            docs.filter((d) => getGroup(d) !== targetId),
+            { [MEMBER_PATH]: targetId },
+        );
+    }
+
+    #moveGroup(id, targetId) {
+        const groups = getSceneGroups();
+        const parent = targetId === 'scene' ? null : targetId;
+        if (parent && !(parent in groups)) return; // dropped on another section
+        // Can't move a group into itself or one of its subgroups
+        for (let p = parent; p; p = groups[p]?.parent) if (p === id) return;
+        if ((groups[id].parent ?? null) === parent) return;
+        return canvas.scene.update({ [`${GROUPS_PATH}.${id}.parent`]: parent });
     }
 }

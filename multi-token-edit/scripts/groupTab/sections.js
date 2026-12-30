@@ -42,6 +42,7 @@ const sceneSection = {
 const ungroupedSection = {
     id: 'ungrouped',
     label: 'Ungrouped',
+    collapsed: true,
     build: (docs) => {
         const groups = getSceneGroups();
         // Include placeables whose group no longer exists
