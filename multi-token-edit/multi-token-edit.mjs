@@ -25,6 +25,7 @@ import { registerDragUploadHooks } from './scripts/auxilaryFeatures/dragUpload.j
 import { initRegisters } from './scripts/auxilaryFeatures/registers.js';
 import { registerMultiTagElement } from './scripts/libs/foundry/tags.js';
 import { tileToRegion } from './scripts/levelUtils.js';
+import { registerGroupsTab } from './scripts/groupTab/register.js';
 
 globalThis.MassTransformer = MassTransformer;
 
@@ -91,6 +92,8 @@ Hooks.once('init', () => {
     registerDragUploadHooks();
     // Preset compendiums
     PresetStorage._init();
+    // Groups Tab
+    registerGroupsTab();
 
     // Temp fix until native support
     registerMultiTagElement();

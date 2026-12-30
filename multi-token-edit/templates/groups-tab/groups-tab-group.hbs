@@ -1,0 +1,20 @@
+<li class="placeable-group {{#if collapsed}}collapsed{{/if}}" data-group-id="{{id}}" data-name="{{name}}">
+    <div class="group-header" data-action="selectGroup">
+        <i class="fa-solid fa-chevron-down fa-fw" data-action="toggleGroup"></i>
+        <span class="label">{{name}}</span>
+        <span class="meta">({{count}})</span>
+    </div>
+    <ul class="plain placeable-directory">
+        {{#each children}}{{> "modules/multi-token-edit/templates/groups-tab/groups-tab-group.hbs"}}{{/each}}
+        {{#each entries}}
+    <li class="placeable-entry {{css}}" data-action="selectEntry" data-uuid="{{uuid}}" data-entry-id="{{id}}" data-type="{{type}}" data-name="{{name}}">
+        {{{icon}}} 
+        <div class="description ellipsis">
+            <span class="label ellipsis">{{name}}</span>
+            {{#if hidden}}<i class="fa-solid fa-eye-slash fa-fw meta-icon"></i>{{/if}}
+            {{#if locked}}<i class="fa-solid fa-lock fa-fw meta-icon"></i>{{/if}}
+        </div>
+    </li>
+        {{/each}}
+    </ul>
+</li>

@@ -1001,3 +1001,43 @@ string-tags-multi {
 string-tags-multi > input {
   flex: 1;
 }
+
+/* ==========================================
+   =========== Placeable Group Tab ==========
+   ==========================================*/
+
+.mass-edit-groups .section-header {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px;
+  cursor: var(--cursor-pointer);
+  font-weight: bold;
+  border: 1px solid;
+  margin-left: 5px;
+}
+
+.mass-edit-groups .section-header .label {
+  flex: 1;
+}
+
+.mass-edit-groups .groups-section.collapsed:not(.searching) > .section-header .fa-chevron-down {
+  transform: rotate(-90deg);
+}
+
+.mass-edit-groups .placeable-group {
+  display: list-item;
+  border-left: 1px solid;
+}
+
+.mass-edit-groups .placeable-group.collapsed:not(.searching) > .placeable-directory {
+  display: none;
+}
+
+.mass-edit-groups .group-header {
+  border-bottom: 1px solid;
+  padding-bottom: 2px;
+}
+
+.mass-edit-groups .placeable-group.collapsed:not(.searching) > .group-header .fa-chevron-down {
+  transform: rotate(-90deg);
+}
