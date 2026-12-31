@@ -1,7 +1,8 @@
 import { MODULE_ID, SUPPORTED_PLACEABLES } from '../constants.js';
 import { DOC_ICONS } from '../presets/preset.js';
 import { buildQueryMatcher } from '../presets/search.js';
-import { SECTIONS, getEntryName, getSceneGroups, matchesDocument } from './sections.js';
+import { isIsolated, setIsolated } from './isolate.js';
+import { SECTIONS, getEntryName, getSceneGroups, getTreeIds, matchesDocument } from './sections.js';
 
 export const TAB = 'meGroups';
 const COLLECTIONS = ['tokens', 'tiles', 'drawings', 'walls', 'lights', 'sounds', 'notes', 'regions'];
@@ -24,6 +25,7 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
             toggleGroup: GroupsTab.#onToggleGroup,
             selectGroup: GroupsTab.#onSelectGroup,
             selectEntry: GroupsTab.#onSelectEntry,
+            isolateGroup: GroupsTab.#onIsolateGroup,
         },
     };
 
@@ -107,6 +109,8 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
             id: node.id,
             name: node.name,
             collapsed,
+            open: showContents,
+            isolated: isIsolated(node.id),
             count: docs.length + children.reduce((n, c) => n + c.count, 0),
             children: showContents ? children : [],
             entries: showContents
@@ -213,6 +217,8 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
     }
 
     static #onSelectGroup(event, target) {
+        return GroupsTab.#onToggleGroup.call(this, event, target);
+
         const groupEl = target.closest('[data-group-id]');
         if (groupEl.classList.contains('collapsed')) return GroupsTab.#onToggleGroup.call(this, event, target);
 
@@ -251,7 +257,7 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
         if (doc.object.controlled) doc.object.release();
         else {
             doc.layer.activate({ tool: 'select' });
-            doc.object.control({ force: true, releaseOthers: !event.shiftKey });
+            doc.object.control({ force: true, releaseOthers: !event.shiftKey && !event.ctrlKey });
         }
     }
 
@@ -341,7 +347,8 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
         if (!data) return;
         if (parent) this.#toggled.delete(parent);
         const name = data.name?.trim() || 'New Group';
-        return scene.update({ [`${GROUPS_PATH}.${foundry.utils.randomID()}`]: { name, parent } });
+
+        return createGroup(name, scene, parent);
     }
 
     // Subgroups and placeables move up to the deleted group's parent
@@ -355,6 +362,7 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
         for (const [childId, g] of Object.entries(groups)) {
             if (g.parent === id) update[`${GROUPS_PATH}.${childId}.parent`] = parent;
         }
+        setIsolated([id], false);
         return canvas.scene.update(update);
     }
 
@@ -483,4 +491,23 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
         if ((groups[id].parent ?? null) === parent) return;
         return canvas.scene.update({ [`${GROUPS_PATH}.${id}.parent`]: parent });
     }
+
+    static #onIsolateGroup(event, target) {
+        const { groupId } = target.closest('[data-group-id]').dataset;
+        const ids = event.shiftKey || event.ctrlKey ? [groupId] : getTreeIds(this.#nodes.get(groupId));
+        setIsolated(ids, !isIsolated(groupId));
+        this.render();
+    }
+}
+
+export async function createGroup(name, scene = canvas.scene, parent = null) {
+    if (scene) {
+        const groupId = foundry.utils.randomID();
+        await scene.update({ [`${GROUPS_PATH}.${groupId}`]: { name, parent } });
+        return groupId;
+    }
+}
+
+export function assignGroupId(data, groupId) {
+    foundry.utils.setProperty(data, MEMBER_PATH, groupId);
 }

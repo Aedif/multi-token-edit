@@ -1,7 +1,8 @@
-<li class="placeable-group {{#if collapsed}}collapsed{{/if}}" data-group-id="{{id}}" data-name="{{name}}">
+<li class="placeable-group {{#if collapsed}}collapsed{{/if}} {{#if isolated}}isolated{{/if}}" data-group-id="{{id}}" data-name="{{name}}">
     <div class="group-header" data-action="selectGroup">
-        <i class="fa-solid fa-chevron-down fa-fw" data-action="toggleGroup"></i>
+        <i class="fa-solid {{#if open}}fa-folder-open{{else}}fa-folder{{/if}} fa-fw" data-action="toggleGroup"></i>
         <span class="label">{{name}}</span>
+        <i class="fa-solid fa-filter fa-fw isolate-toggle" data-action="isolateGroup" data-tooltip="Isolate (Shift: exclude subgroups)"></i>
         <span class="meta">({{count}})</span>
     </div>
     <ul class="plain placeable-directory">

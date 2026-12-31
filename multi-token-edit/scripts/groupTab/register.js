@@ -1,11 +1,14 @@
 import { SUPPORTED_PLACEABLES } from '../constants.js';
 import { GroupsTab, TAB } from './groupsApp.js';
+import { registerIsolation } from './isolate.js';
 
 const EMBED_IN_PLACEABLES = true;
 
 export function registerGroupsTab() {
     if (EMBED_IN_PLACEABLES) registerPlaceablesTab();
     else registerSidebarTab();
+
+    registerIsolation();
 }
 
 function registerPlaceablesTab() {

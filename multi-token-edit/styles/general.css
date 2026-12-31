@@ -1063,13 +1063,26 @@ string-tags-multi > input {
   font-weight: 600;
 }
 
-.mass-edit-groups .placeable-group.collapsed:not(.searching) > .group-header .fa-chevron-down {
-  transform: rotate(-90deg);
-}
-
 .mass-edit-groups .droptarget {
   outline: 1px dashed var(--color-warm-2);
   outline-offset: -1px;
 }
 
+.mass-edit-groups .isolate-toggle {
+  visibility: hidden;
+}
 
+.mass-edit-groups .group-header:hover .isolate-toggle,
+.mass-edit-groups .placeable-group.isolated > .group-header .isolate-toggle {
+  visibility: visible;
+}
+
+.mass-edit-groups .placeable-group.isolated > .group-header .isolate-toggle {
+  color: var(--color-warm-2);
+}
+
+.mass-edit-groups .placeable-group.isolated,
+.mass-edit-groups .placeable-group.isolated > .group-header,
+.mass-edit-groups .placeable-group.isolated > .placeable-directory {
+  border-color: var(--color-warm-2);
+}

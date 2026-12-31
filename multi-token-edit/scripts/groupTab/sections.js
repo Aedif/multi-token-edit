@@ -17,6 +17,37 @@ export function matchesDocument(matcher, doc) {
     });
 }
 
+export function getSceneDocuments() {
+    return SUPPORTED_PLACEABLES.flatMap((t) => canvas.scene?.getEmbeddedCollection(t).contents ?? []);
+}
+
+export function findGroup(id) {
+    const docs = getSceneDocuments();
+    const find = (nodes = []) => {
+        for (const node of nodes) {
+            const found = node.id === id ? node : find(node.children);
+            if (found) return found;
+        }
+    };
+    for (const section of SECTIONS) {
+        const found = find(section.build(docs));
+        if (found) return found;
+    }
+}
+
+export function getGroupMembers(node) {
+    return [...(node.docs ?? []), ...(node.children ?? []).flatMap(getGroupMembers)];
+}
+
+export function getGroupId(doc) {
+    const id = doc.getFlag(MODULE_ID, 'groupId');
+    return id in getSceneGroups() ? id : `ungrouped.${doc.documentName}`;
+}
+
+export function getTreeIds(node) {
+    return [node.id, ...(node.children ?? []).flatMap(getTreeIds)];
+}
+
 const sceneSection = {
     id: 'scene',
     label: 'Scene Groups',
