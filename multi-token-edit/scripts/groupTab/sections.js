@@ -48,9 +48,21 @@ export function getTreeIds(node) {
     return [node.id, ...(node.children ?? []).flatMap(getTreeIds)];
 }
 
+export function getGroupTree(groupId) {
+    const groups = getSceneGroups();
+    if (!(groupId in groups)) return null; // e.g. ungrouped
+    return Object.fromEntries(
+        getTreeIds(findGroup(groupId)).map((id) => [
+            id,
+            { ...groups[id], parent: id === groupId ? null : groups[id].parent },
+        ]),
+    );
+}
+
 const sceneSection = {
     id: 'scene',
     label: 'Scene Groups',
+    collapsed: false,
     build: (docs) => {
         const groups = getSceneGroups();
         const members = Map.groupBy(docs, (d) => d.getFlag(MODULE_ID, 'groupId'));
@@ -61,6 +73,7 @@ const sceneSection = {
                 .map(([id, { name }]) => ({
                     id,
                     name,
+                    collapsed: true,
                     docs: members.get(id) ?? [],
                     children: build(id),
                     editable: true,

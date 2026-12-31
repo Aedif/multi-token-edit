@@ -126,6 +126,72 @@ export class PresetAPI {
     }
 
     /**
+     * Create Presets from passed in placeable documents
+     * @param {CanvasDocumentMixin|Array[CanvasDocumentMixin]} documents Placeable/s to create the presets from.
+     * @param {object} [options={}]                               Optional Preset information
+     * @param {String} [options.name]                             Preset name
+     * @param {String} [options.img]                              Preset thumbnail image
+     * @param {Array[object]} [options.attached]                  Attached placeable data
+     * @returns {Preset|Array[Preset]}
+     */
+    static async createPresetFromDocument(documents, options = {}) {
+        if (!documents) return;
+        if (!(documents instanceof Array)) documents = [documents];
+        documents = documents.map((d) => d.document ?? d);
+
+        const byDocumentName = Map.groupBy(documents, (d) => d.documentName);
+        const preset = { ...options };
+
+        if (!preset.documentName) {
+            if (byDocumentName.get('Tile')) preset.documentName = 'Tile';
+            else if (byDocumentName.get('Token')) preset.documentName = 'Token';
+            else preset.documentName = byDocumentName.keys().next().value;
+        }
+
+        if (!preset.img) {
+            switch (preset.documentName) {
+                case 'Token':
+                case 'Tile':
+                case 'Note':
+                    preset.img = byDocumentName.get(preset.documentName)[0].texture.src;
+                    break;
+                case 'AmbientSound':
+                    preset.img = 'icons/svg/sound.svg';
+                    break;
+                case 'AmbientLight':
+                    preset.img = 'icons/svg/light.svg';
+                    break;
+                case 'Drawing':
+                    preset.img = 'icons/svg/acid.svg';
+                    break;
+            }
+        }
+
+        const parentScene = byDocumentName.get(preset.documentName)[0].parent;
+
+        preset.gridSize = parentScene.grid.size;
+        foundry.utils.setProperty(preset, 'metadata.coreVersion', game.version);
+
+        preset.attached ??= [];
+        for (const [documentName, documents] of byDocumentName) {
+            const dataArr = documents.map(placeableToData);
+            if (documentName === preset.documentName) preset.data = dataArr;
+            else
+                preset.attached.push(
+                    ...dataArr.map((data) => {
+                        return { documentName, data };
+                    }),
+                );
+        }
+
+        const levels = Preset.retrieveLevels(preset, parentScene);
+        if (levels.length) foundry.utils.setProperty(preset, 'metadata.levels', levels);
+
+        const presets = await PresetStorage.createDocuments(new Preset(preset), { pack: options.pack });
+        return presets[0];
+    }
+
+    /**
      * Creates presets using the passed in preset data or Preset instance/s.
      * Refer to Preset.constructor for supported preset fields
      * @param {object|Array[object]|Preset|Array[Preset]} preset

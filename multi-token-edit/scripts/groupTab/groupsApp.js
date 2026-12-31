@@ -1,8 +1,9 @@
 import { MODULE_ID, SUPPORTED_PLACEABLES } from '../constants.js';
+import { PresetAPI } from '../presets/collection.js';
 import { DOC_ICONS } from '../presets/preset.js';
 import { buildQueryMatcher } from '../presets/search.js';
 import { isIsolated, setIsolated } from './isolate.js';
-import { SECTIONS, getEntryName, getSceneGroups, getTreeIds, matchesDocument } from './sections.js';
+import { SECTIONS, getEntryName, getGroupTree, getSceneGroups, getTreeIds, matchesDocument } from './sections.js';
 
 export const TAB = 'meGroups';
 const COLLECTIONS = ['tokens', 'tiles', 'drawings', 'walls', 'lights', 'sounds', 'notes', 'regions'];
@@ -315,6 +316,20 @@ export class GroupsTab extends HandlebarsApplicationMixin(AbstractSidebarTab) {
                         canvas.activeLayer.controlled.map((o) => o.document),
                         { [MEMBER_PATH]: getId(header) },
                     ),
+            },
+            {
+                label: 'Create Preset',
+                icon: 'fa-solid fa-books',
+                visible: (header) => true,
+                onClick: async (event, header) => {
+                    const id = getId(header);
+                    const groups = getGroupTree(id);
+                    const preset = await PresetAPI.createPresetFromDocument(this.#getMembers(id), {
+                        name: this.#nodes.get(id).name,
+                        metadata: groups ? { groups } : {},
+                    });
+                    if (preset) ui.notifications.info('New Preset: ' + preset.name);
+                },
             },
             { label: 'SIDEBAR.PLACEABLES.ACTIONS.Lock', icon: 'fa-solid fa-lock', onClick: update({ locked: true }) },
             {

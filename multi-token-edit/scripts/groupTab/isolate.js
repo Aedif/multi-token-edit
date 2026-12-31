@@ -29,9 +29,14 @@ export function isIsolated(groupId) {
 export function setIsolated(groupIds, active) {
     for (const id of groupIds) active ? isolated.add(id) : isolated.delete(id);
 
-    // Register/un-register hooks
+    handleHooks();
+    refresh();
+}
+
+function handleHooks() {
     if (hooks.length && !isolated.size) {
         for (const [name, id] of hooks) Hooks.off(name, id);
+        hooks = [];
     } else if (!hooks.length && isolated.size) {
         for (const type of SUPPORTED_PLACEABLES) {
             hooks.push([
@@ -43,14 +48,15 @@ export function setIsolated(groupIds, active) {
             hooks.push([
                 'canvasInit',
                 Hooks.on('canvasInit', () => {
-                    if (canvas.scene?.id !== sceneId) isolated.clear();
+                    if (canvas.scene?.id !== sceneId) {
+                        isolated.clear();
+                        handleHooks();
+                    }
                     sceneId = canvas.scene?.id;
                 }),
             ]);
         }
     }
-
-    refresh();
 }
 
 function refresh() {
